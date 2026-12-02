@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NiñoSeguro Perú — Alerta El Niño, Lluvias y Agua Segura</title>
+<meta name="description" content="Plataforma ciudadana gratuita: pronóstico de lluvias en Perú, alertas del Fenómeno del Niño y guía de tratamiento de agua para emergencias.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{
+    --bg:#060b18; --bg2:#0b1428; --card:rgba(16,28,54,.72);
+    --blue:#38bdf8; --cyan:#22d3ee; --amber:#fbbf24; --red:#f87171;
+    --green:#34d399; --text:#e6edf7; --muted:#93a4c3;
+    --border:rgba(120,160,255,.16); --radius:22px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;line-height:1.6}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}#rain{display:none}}
+  h1,h2,h3,.brand{font-family:'Space Grotesk','Inter',sans-serif}
+  a{color:var(--cyan)}
+  ::selection{background:#0ea5e9;color:#fff}
+
+  /* ---------- NAV ---------- */
+  nav{position:fixed;top:0;left:0;right:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;
+    padding:14px 5vw;backdrop-filter:blur(14px);background:rgba(6,11,24,.7);border-bottom:1px solid var(--border)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.15rem;letter-spacing:.3px}
+  .brand .dot{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:1.1rem;
+    background:linear-gradient(135deg,#0ea5e9,#22d3ee);box-shadow:0 0 24px rgba(34,211,238,.5)}
+  .navlinks{display:flex;gap:26px;font-size:.92rem}
+  .navlinks a{color:var(--muted);text-decoration:none;transition:.2s}
+  .navlinks a:hover{color:#fff}
+  .nav-cta{background:linear-gradient(135deg,#0ea5e9,#22d3ee);color:#04202e!important;padding:9px 18px;border-radius:12px;font-weight:700}
+  @media(max-width:820px){.navlinks a:not(.nav-cta){display:none}}
+
+  /* ---------- HERO ---------- */
+  header{position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:120px 5vw 80px;
+    background:radial-gradient(1000px 600px at 70% -10%,rgba(14,165,233,.25),transparent 60%),
+               radial-gradient(800px 500px at 10% 110%,rgba(34,211,238,.14),transparent 60%),var(--bg)}
+  #rain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55}
+  .hero-inner{position:relative;z-index:2;max-width:900px}
+  .badge{display:inline-flex;align-items:center;gap:8px;padding:7px 16px;border-radius:999px;font-size:.82rem;font-weight:600;
+    background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fde68a;margin-bottom:22px}
+  .badge .pulse{width:9px;height:9px;border-radius:50%;background:#fbbf24;animation:pulse 1.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(251,191,36,.6)}70%{box-shadow:0 0 0 12px rgba(251,191,36,0)}100%{box-shadow:0 0 0 0 rgba(251,191,36,0)}}
+  h1{font-size:clamp(2.4rem,6vw,4.4rem);font-weight:900;line-height:1.08;letter-spacing:-1px}
+  h1 .grad{background:linear-gradient(90deg,#38bdf8,#22d3ee,#a5f3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-sub{color:var(--muted);font-size:clamp(1rem,1.6vw,1.2rem);max-width:640px;margin:22px auto 34px}
+  .hero-actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .btn{padding:15px 30px;border-radius:14px;font-weight:800;font-size:.98rem;text-decoration:none;transition:.25s;display:inline-flex;align-items:center;gap:8px}
+  .btn-primary{background:linear-gradient(135deg,#0ea5e9,#22d3ee);color:#032030;box-shadow:0 10px 34px rgba(14,165,233,.4)}
+  .btn-primary:hover{transform:translateY(-3px);box-shadow:0 16px 44px rgba(14,165,233,.55)}
+  .btn-ghost{border:1px solid var(--border);color:var(--text);background:rgba(255,255,255,.03)}
+  .btn-ghost:hover{border-color:var(--blue);background:rgba(56,189,248,.08)}
+  .hero-stats{display:flex;gap:40px;justify-content:center;margin-top:56px;flex-wrap:wrap}
+  .stat b{display:block;font-size:1.8rem;font-family:'Space Grotesk'}
+  .stat span{color:var(--muted);font-size:.85rem}
+  .wave{position:absolute;bottom:-2px;left:0;width:100%;z-index:1}
+
+  /* ---------- SECTIONS ---------- */
+  section{padding:96px 5vw}
+  .sec-head{max-width:760px;margin:0 auto 52px;text-align:center}
+  .sec-tag{color:var(--cyan);font-weight:700;font-size:.85rem;letter-spacing:2px;text-transform:uppercase}
+  h2{font-size:clamp(1.9rem,4vw,2.8rem);font-weight:800;margin:10px 0 14px;letter-spacing:-.5px}
+  .sec-head p{color:var(--muted)}
+
+  /* ---------- ALERT PANEL ---------- */
+  #clima{background:linear-gradient(180deg,var(--bg),var(--bg2))}
+  .panel{max-width:1100px;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+    padding:30px;backdrop-filter:blur(10px);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+  .city-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px}
+  .chip{padding:9px 18px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,.03);
+    color:var(--muted);cursor:pointer;font-weight:600;font-size:.88rem;transition:.2s;font-family:inherit}
+  .chip:hover{color:#fff;border-color:var(--blue)}
+  .chip.active{background:linear-gradient(135deg,#0ea5e9,#22d3ee);color:#032030;border-color:transparent}
+  .alert-row{display:flex;gap:18px;flex-wrap:wrap;align-items:stretch}
+  .alert-card{flex:1;min-width:230px;border-radius:16px;padding:22px;border:1px solid var(--border);background:rgba(8,15,32,.6)}
+  .alert-card .lbl{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  .alert-card .big{font-size:2rem;font-weight:900;font-family:'Space Grotesk';margin:6px 0}
+  .level{display:inline-block;padding:6px 14px;border-radius:999px;font-weight:800;font-size:.85rem}
+  .lv-green{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.4)}
+  .lv-amber{background:rgba(251,191,36,.15);color:#fcd34d;border:1px solid rgba(251,191,36,.4)}
+  .lv-red{background:rgba(248,113,113,.15);color:#fca5a5;border:1px solid rgba(248,113,113,.4)}
+  .advice{margin-top:18px;padding:16px 20px;border-left:3px solid var(--cyan);background:rgba(34,211,238,.07);border-radius:0 12px 12px 0;color:#c9e8f5;font-size:.95rem}
+  .chart-wrap{margin-top:26px;height:300px;position:relative}
+  .loading{text-align:center;color:var(--muted);padding:40px}
+  .src{font-size:.75rem;color:var(--muted);margin-top:14px;text-align:right}
+
+  /* ---------- MAP ---------- */
+  #mapid{height:440px;border-radius:var(--radius);border:1px solid var(--border);z-index:1}
+  .map-wrap{max-width:1100px;margin:0 auto}
+  .leaflet-container{background:#0b1428;font-family:'Inter'}
+  .leaflet-popup-content-wrapper{background:#0f1c3a;color:var(--text);border-radius:12px}
+  .leaflet-popup-tip{background:#0f1c3a}
+  .leaflet-bar a{background:#0f1c3a;color:var(--text);border-color:var(--border)}
+
+  /* ---------- AGUA ---------- */
+  .grid-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px;max-width:1150px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:30px;transition:.3s;backdrop-filter:blur(8px)}
+  .card:hover{transform:translateY(-6px);border-color:rgba(56,189,248,.5);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .card .icon{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-size:1.5rem;margin-bottom:18px;
+    background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.3)}
+  .card h3{font-size:1.15rem;margin-bottom:10px}
+  .card p{color:var(--muted);font-size:.93rem}
+  .card ol,.card ul{margin:12px 0 0 18px;color:var(--muted);font-size:.9rem}
+  .card li{margin-bottom:6px}
+  .card li::marker{color:var(--cyan)}
+
+  /* ---------- EMERGENCIA ---------- */
+  #emergencia{background:linear-gradient(180deg,var(--bg2),var(--bg))}
+  .sos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;max-width:1000px;margin:0 auto}
+  .sos{display:block;text-decoration:none;text-align:center;padding:28px 16px;border-radius:18px;border:1px solid var(--border);
+    background:rgba(8,15,32,.6);transition:.25s}
+  .sos:hover{transform:translateY(-4px);border-color:var(--red);box-shadow:0 18px 40px rgba(248,113,113,.18)}
+  .sos .num{font-size:2rem;font-weight:900;font-family:'Space Grotesk';color:#fca5a5}
+  .sos .who{color:var(--muted);font-size:.88rem;margin-top:4px}
+
+  details{max-width:800px;margin:14px auto;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px 24px}
+  summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  summary::after{content:'+';color:var(--cyan);font-size:1.4rem;transition:.2s}
+  details[open] summary::after{transform:rotate(45deg)}
+  details p,details ul{color:var(--muted);font-size:.93rem;margin-top:12px}
+  details ul{margin-left:20px}
+
+  footer{padding:44px 5vw;text-align:center;color:var(--muted);font-size:.85rem;border-top:1px solid var(--border)}
+  .reveal{opacity:0;transform:translateY(34px);transition:.8s cubic-bezier(.2,.7,.3,1)}
+  .reveal.show{opacity:1;transform:none}
+
+  /* ---------- DENGUE / TABLERO OFICIAL ---------- */
+  #dengue{background:linear-gradient(180deg,var(--bg2),var(--bg))}
+  .dengue-intro{max-width:900px;margin:0 auto 28px;color:var(--muted);text-align:center}
+  .dengue-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;max-width:1100px;margin:0 auto 24px}
+  .dengue-link{display:block;padding:20px;border:1px solid var(--border);border-radius:16px;background:rgba(8,15,32,.65);text-decoration:none;color:var(--text);transition:.2s}
+  .dengue-link:hover,.dengue-link:focus-visible{border-color:var(--cyan);transform:translateY(-2px)}
+  .dengue-link strong{display:block;color:var(--cyan);margin-bottom:6px}
+  .dengue-link span{display:block;color:var(--muted);font-size:.88rem}
+  .dengue-dashboard{max-width:1100px;margin:0 auto;background:#fff;border:1px solid var(--border);border-radius:18px;overflow:hidden}
+  .dengue-dashboard-head{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:16px 20px;background:#0f1c3a;color:var(--text)}
+  .dengue-dashboard-head p{font-size:.86rem;color:var(--muted)}
+  .dengue-open{display:inline-flex;padding:9px 14px;border-radius:10px;background:linear-gradient(135deg,#0ea5e9,#22d3ee);color:#032030;font-weight:800;text-decoration:none}
+  .dengue-frame{display:block;width:100%;height:780px;border:0;background:#fff}
+  .dengue-caveat{max-width:1100px;margin:14px auto 0;color:var(--muted);font-size:.84rem}
+  .dengue-prevention{max-width:1100px;margin:24px auto 0;padding:22px;border:1px solid var(--border);border-radius:18px;background:rgba(8,15,32,.55)}
+  .dengue-prevention h3{margin-bottom:10px;color:var(--cyan)}
+  .dengue-prevention ul{margin-left:20px;color:var(--muted)}
+  .dengue-prevention li{margin:6px 0}
+  @media(max-width:700px){.dengue-frame{height:680px}.dengue-dashboard-head{align-items:flex-start}.dengue-open{width:100%;justify-content:center}}
+
+</style>
+<!-- Google AdSense: código de verificación del sitio -->
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3593177795073994"
+     crossorigin="anonymous"></script>
+
+</head>
+<body>
+
+<nav>
+  <div class="brand"><span class="dot">🌊</span> NiñoSeguro <span style="color:var(--cyan)">Perú</span></div>
+  <div class="navlinks">
+    <a href="#clima">Alertas de lluvia</a>
+    <a href="#mapa">Mapa</a>
+    <a href="#agua">Agua segura</a>
+    <a href="#emergencia">Emergencias</a>
+    <a href="#dengue" class="nav-cta">🦟 Dengue</a>
+  </div>
+</nav>
+
+<header>
+  <canvas id="rain"></canvas>
+  <div class="hero-inner">
+    <div class="badge"><span class="pulse"></span> MONITOREO CIUDADANO · FENÓMENO DEL NIÑO · PERÚ</div>
+    <h1>Prepárate para el <span class="grad">Fenómeno del Niño</span> antes de que llegue</h1>
+    <p class="hero-sub">Pronósticos meteorológicos, mapa de ciudades monitoreadas y guías paso a paso para
+    tener <b style="color:#fff">agua segura</b> durante las emergencias. Información gratuita, datos abiertos y acceso para todos.</p>
+    <div class="hero-actions">
+      <a href="#clima" class="btn btn-primary">🌧️ Ver pronóstico de mi ciudad</a>
+      <a href="#agua" class="btn btn-ghost">💧 Tratamiento del agua</a>
+      <a href="#dengue" class="btn btn-ghost">🦟 Datos de dengue</a>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><b>100%</b><span>Gratuito · sin registro</span></div>
+      <div class="stat"><b>8</b><span>Ciudades monitoreadas</span></div>
+      <div class="stat"><b>7 días</b><span>Pronóstico disponible</span></div>
+    </div>
+  </div>
+  <svg class="wave" viewBox="0 0 1440 120" preserveAspectRatio="none" style="height:90px">
+    <path d="M0,60 C240,110 480,10 720,60 C960,110 1200,10 1440,60 L1440,120 L0,120 Z" fill="#0b1428"/>
+  </svg>
+</header>
+
+<!-- ================= CLIMA ================= -->
+<section id="clima">
+  <div class="sec-head reveal">
+    <div class="sec-tag">Pronóstico meteorológico</div>
+    <h2>Alertas de lluvia por ciudad</h2>
+    <p>Selecciona tu ciudad y obtén el pronóstico de precipitación de los próximos 7 días, con nivel de alerta y recomendaciones. Datos: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (API gratuita y abierta).</p>
+  </div>
+  <div class="panel reveal">
+    <div class="city-bar" id="cityBar"></div>
+    <div class="alert-row" id="alertRow">
+      <div class="loading">Cargando pronóstico… ☁️</div>
+    </div>
+    <div class="chart-wrap"><canvas id="rainChart"></canvas></div>
+    <div class="src" id="srcNote"></div>
+    <p class="advice" style="margin-top:12px">⚠️ Indicador orientativo calculado a partir del pronóstico; no es una alerta oficial ni sustituye los avisos de SENAMHI o INDECI. Los umbrales de esta página son propios y pueden no reflejar el peligro local.</p>
+  </div>
+</section>
+
+<!-- ================= MAPA ================= -->
+<section id="mapa">
+  <div class="sec-head reveal">
+    <div class="sec-tag">Ciudades monitoreadas</div>
+    <h2>Mapa interactivo del Perú</h2>
+    <p>El mapa muestra ubicaciones de referencia de las ciudades monitoreadas; no es un mapa oficial de riesgo ni un radar meteorológico. Consulta SENAMHI e INDECI para avisos vigentes.</p>
+  </div>
+  <div class="map-wrap reveal"><div id="mapid"></div></div>
+</section>
+
+
+<!-- ================= DENGUE ================= -->
+<section id="dengue">
+  <div class="sec-head reveal">
+    <div class="sec-tag">Vigilancia epidemiológica</div>
+    <h2>🦟 Dengue en Perú</h2>
+    <p>Consulta los casos, tendencias, mapas y filtros territoriales publicados por el Centro Nacional de Epidemiología, Prevención y Control de Enfermedades (CDC Perú), del Ministerio de Salud.</p>
+  </div>
+
+  <p class="dengue-intro">El tablero oficial permite explorar la información por año, departamento, provincia y distrito. Los registros epidemiológicos pueden actualizarse y corregirse; por eso NiñoSeguro muestra la fuente oficial en lugar de fijar cifras que podrían quedar desactualizadas.</p>
+
+  <div class="dengue-links reveal">
+    <a class="dengue-link" href="https://app7.dge.gob.pe/maps2/shiny_metaxenicas_web/" target="_blank" rel="noopener noreferrer">
+      <strong>📊 Sala de situación de metaxénicas</strong>
+      <span>Selecciona DENGUE y filtra por año, departamento, provincia o distrito. Incluye gráficos, indicadores y descargas.</span>
+    </a>
+    <a class="dengue-link" href="https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html" target="_blank" rel="noopener noreferrer">
+      <strong>📅 Sala diaria de dengue</strong>
+      <span>Consulta el resumen diario, casos acumulados, defunciones e indicadores por departamento.</span>
+    </a>
+    <a class="dengue-link" href="https://app7.dge.gob.pe/maps2/shiny_dengue_heatmap_web/" target="_blank" rel="noopener noreferrer">
+      <strong>🗺️ Mapa de calor</strong>
+      <span>Explora la distribución territorial y el periodo de interés en el tablero epidemiológico.</span>
+    </a>
+    <a class="dengue-link" href="https://www.datosabiertos.gob.pe/dataset/vigilancia-epidemiol%C3%B3gica-de-dengue" target="_blank" rel="noopener noreferrer">
+      <strong>⬇️ Datos abiertos históricos</strong>
+      <span>Accede al conjunto de datos descargable de vigilancia epidemiológica del dengue.</span>
+    </a>
+  </div>
+
+  <div class="dengue-dashboard reveal">
+    <div class="dengue-dashboard-head">
+      <div>
+        <strong>Tablero oficial del CDC Perú / MINSA</strong>
+        <p>Panel interactivo integrado · Puede tardar unos segundos en cargar</p>
+      </div>
+      <a class="dengue-open" href="https://app7.dge.gob.pe/maps2/shiny_metaxenicas_web/" target="_blank" rel="noopener noreferrer">Abrir tablero oficial ↗</a>
+    </div>
+    <iframe class="dengue-frame"
+      src="https://app7.dge.gob.pe/maps2/shiny_metaxenicas_web/"
+      title="Sala de situación epidemiológica de enfermedades metaxénicas del CDC Perú, filtro de dengue"
+      loading="lazy"
+      referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <p class="dengue-caveat">Fuente: CDC Perú – MINSA. La sala puede actualizarse semanalmente y los datos son provisionales. Si el tablero no se muestra dentro de esta página por restricciones del sitio oficial, utiliza el botón «Abrir tablero oficial».</p>
+
+  <div class="dengue-prevention reveal">
+    <h3>🛡️ Prevención en casa</h3>
+    <ul>
+      <li>Elimina recipientes y objetos que acumulen agua alrededor de la vivienda.</li>
+      <li>Tapa tanques y depósitos; limpia y cepilla sus paredes con regularidad.</li>
+      <li>Cambia y limpia frecuentemente el agua de floreros y bebederos.</li>
+      <li>Usa repelente y ropa que cubra la piel; coloca mallas donde sea posible.</li>
+      <li>Si aparecen fiebre y síntomas compatibles, busca atención en un establecimiento de salud. No te automediques.</li>
+    </ul>
+    <p style="margin-top:12px;color:var(--muted);font-size:.86rem">La lluvia y el agua acumulada pueden favorecer criaderos, pero no representan por sí solas un diagnóstico ni una medición de casos de dengue.</p>
+  </div>
+</section>
+
+<!-- ================= AGUA ================= -->
+<section id="agua" style="background:linear-gradient(180deg,var(--bg),var(--bg2))">
+  <div class="sec-head reveal">
+    <div class="sec-tag">Salud primero</div>
+    <h2>Tratamiento del agua en emergencias</h2>
+    <p>En temporadas de El Niño, el agua de pozos, ríos y lluvia puede contaminarse. Estos métodos caseros —validados por la OMS— te permiten potabilizarla.</p>
+  </div>
+  <div class="grid-cards">
+    <div class="card reveal"><div class="icon">🔥</div><h3>Hervir el agua</h3>
+      <p>El método más seguro y simple. Mata bacterias, virus y parásitos.</p>
+      <ol><li>Filtra el agua con paño limpio para quitar sólidos.</li><li>Hierve 1 minuto (3 minutos si estás a más de 2,000 msnm).</li><li>Deja enfriar tapada y guárdala en recipiente limpio.</li></ol></div>
+    <div class="card reveal"><div class="icon">🧪</div><h3>Cloro o pastillas purificadoras</h3>
+      <p>Utiliza únicamente un producto apto para desinfectar agua potable y sigue exactamente la dosis de su etiqueta o la indicación de la autoridad sanitaria. La concentración y formulación varían; no existe una dosis universal para todos los cloros o pastillas.</p>
+      <ol><li>Si el agua está turbia, deja sedimentar y fíltrela con un paño limpio.</li><li>Aplica la dosis indicada para ese producto y volumen de agua.</li><li>Respeta el tiempo de contacto indicado en la etiqueta y conserva el agua en un recipiente limpio y tapado.</li></ol>
+      <p style="margin-top:10px">La desinfección no elimina contaminantes químicos. No uses cloro perfumado, con detergentes ni otros aditivos.</p></div>
+    <div class="card reveal"><div class="icon">🏺</div><h3>Filtro casero de arena y carbón</h3>
+      <p>Un purificador de emergencia con materiales locales:</p>
+      <ol><li>Recipiente con agujero en la base (botella cortada sirve).</li><li>Capas: grava gruesa → arena gruesa → arena fina → carbón activado.</li><li>Vierte el agua arriba; recoge abajo y hierve o desinfecta después.</li></ol></div>
+    <div class="card reveal"><div class="icon">☀️</div><h3>Desinfección solar (SODIS)</h3>
+      <p>Ideal en zonas rurales con sol intenso del norte peruano:</p>
+      <ol><li>Llena una botella PET transparente de 1–2 litros.</li><li>Déjala al sol directo 6 horas (o 2 días si está nublado).</li><li>La radiación solar puede reducir microorganismos solo cuando se siguen las condiciones y el protocolo adecuados. Usa agua clara y botellas apropiadas; si hay dudas, elige hervido o un método recomendado por la autoridad sanitaria.</li></ol></div>
+    <div class="card reveal"><div class="icon">🌧️</div><h3>Captación de lluvia</h3>
+      <p>Aprovecha las lluvias de El Niño con un sistema básico:</p>
+      <ul><li>Lava el techo y desecha los primeros 10 minutos de lluvia.</li><li>Dirige el agua a un tanque limpio con tapa.</li><li>Filtra y desinfecta siempre antes de beber.</li></ul></div>
+    <div class="card reveal"><div class="icon">🚫</div><h3>Agua que NUNCA debes beber</h3>
+      <ul><li>Directamente de ríos, acequias o pozos sin tratar.</li><li>Agua estancada con color, olor o espuma.</li><li>Agua de inundación bajo ninguna circunstancia.</li><li>De pozos junto a fosos o letrinas (riesgo de cólera y leptospirosis).</li></ul></div>
+  </div>
+</section>
+
+<!-- ================= EMERGENCIAS ================= -->
+<section id="emergencia">
+  <div class="sec-head reveal">
+    <div class="sec-tag">Esté preparado</div>
+    <h2>Números de emergencia y mochila lista</h2>
+    <p>Verifica estos números y su cobertura con las autoridades locales antes de una emergencia. Cuando el agua sube, cada minuto cuenta.</p>
+  </div>
+  <div class="sos-grid reveal">
+    <a class="sos" href="tel:116"><div class="num">116</div><div class="who">🚒 Bomberos Voluntarios</div></a>
+    <a class="sos" href="tel:105"><div class="num">105</div><div class="who">🚓 Policía Nacional</div></a>
+    <a class="sos" href="tel:106"><div class="num">106</div><div class="who">🚑 SAMU — Ambulancias</div></a>
+    <a class="sos" href="tel:115"><div class="num">115</div><div class="who">🌊 Defensa Civil (verifica la cobertura local)</div></a>
+  </div>
+
+  <div style="margin-top:52px" class="reveal">
+    <details open><summary>🎒 ¿Qué llevar en la mochila de emergencia?</summary>
+      <ul><li>Agua potable (reserva de agua para beber y necesidades básicas (ajusta la cantidad a las recomendaciones oficiales y a tu familia)) + pastillas purificadoras</li>
+      <li>Alimentos no perecibles y encendedor</li><li>Linterna, radio a pilas y batería portátil</li>
+      <li>Botiquín: vendas, alcohol, medicinas esenciales, suero oral</li><li>Documentos en bolsa plástica impermeable</li>
+      <li>Ropa de abrigo, impermeable y calzado cerrado</li></ul></details>
+    <details><summary>🏠 Antes de las lluvias: protege tu casa</summary>
+      <ul><li>Limpia techos, canales y alcantarillas de tu zona</li><li>Eleva enseres y documentos en caso de vivir en zona de crecida</li>
+      <li>Identifica la ruta de evacuación y el punto de encuentro familiar</li><li>Acuerda con tu familia un contacto de emergencia fuera de la zona</li></ul></details>
+    <details><summary>📡 Fuentes oficiales de alerta</summary>
+      <ul><li><a href="https://www.senamhi.gob.pe" target="_blank" rel="noopener">SENAMHI</a> — alertas meteorológicas y pronósticos oficiales</li>
+      <li><a href="https://www.indeci.gob.pe" target="_blank" rel="noopener">INDECI</a> — gestión de emergencias y desastres</li>
+      <li><a href="https://www.ana.gob.pe" target="_blank" rel="noopener">ANA</a> — estados de ríos y presas</li></ul></details>
+  </div>
+</section>
+
+<footer>
+  🌊 <b style="color:var(--text)">NiñoSeguro Perú</b> — Hecho con datos abiertos (Open-Meteo · OpenStreetMap) ·
+  Proyecto ciudadano sin fines de lucro · Revisar la información y los teléfonos antes de cada temporada · La información oficial siempre es la del <a href="https://www.senamhi.gob.pe" target="_blank" rel="noopener">SENAMHI</a>.
+</footer>
+
+<script>
+/* ============ LLUVIA ANIMADA (canvas) ============ */
+(() => {
+  const c = document.getElementById('rain'), x = c.getContext('2d');
+  let W, H, drops = [];
+  const resize = () => { W = c.width = c.offsetWidth; H = c.height = c.offsetHeight;
+    drops = Array.from({length: Math.min(220, W/6)}, () => ({x: Math.random()*W, y: Math.random()*H, l: 10+Math.random()*22, v: 5+Math.random()*9})); };
+  resize(); addEventListener('resize', resize);
+  (function loop(){ x.clearRect(0,0,W,H); x.strokeStyle='rgba(120,190,255,.5)'; x.lineWidth=1.2; x.beginPath();
+    drops.forEach(d => { x.moveTo(d.x, d.y); x.lineTo(d.x - 2, d.y + d.l);
+      d.y += d.v; d.x -= 1.2; if (d.y > H) { d.y = -d.l; d.x = Math.random()*W; } });
+    x.stroke(); requestAnimationFrame(loop); })();
+})();
+
+/* ============ APARICIÓN AL HACER SCROLL ============ */
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('show')), {threshold:.12});
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+/* ============ CIUDADES + OPEN-METEO ============ */
+const CITIES = [
+  {n:'Lima',      lat:-12.0464, lon:-77.0428},
+  {n:'Piura',     lat:-5.1945,  lon:-80.6328},
+  {n:'Chiclayo',  lat:-6.7714,  lon:-79.8388},
+  {n:'Trujillo',  lat:-8.1116,  lon:-79.0287},
+  {n:'Iquitos',   lat:-3.7437,  lon:-73.2516},
+  {n:'Cusco',     lat:-13.5320, lon:-71.9675},
+  {n:'Puno',      lat:-15.8402, lon:-70.0219},
+  {n:'Tacna',     lat:-18.0056, lon:-70.2253},
+];
+const bar = document.getElementById('cityBar');
+CITIES.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.className = 'chip' + (i===0 ? ' active' : ''); b.textContent = c.n;
+  b.onclick = () => { document.querySelectorAll('.chip').forEach(x => x.classList.remove('active')); b.classList.add('active'); loadCity(c); };
+  bar.appendChild(b);
+});
+
+let chart;
+async function loadCity(c) {
+  const row = document.getElementById('alertRow');
+  row.innerHTML = '<div class="loading">Cargando pronóstico… ☁️</div>';
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}` +
+    `&daily=precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min` +
+    `&timezone=America%2FLima&forecast_days=7`;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Error HTTP al consultar el pronóstico');
+    const d = await r.json();
+    if (!d.daily || !Array.isArray(d.daily.time) || !Array.isArray(d.daily.precipitation_sum) || !Array.isArray(d.daily.precipitation_probability_max) || !Array.isArray(d.daily.temperature_2m_min) || !Array.isArray(d.daily.temperature_2m_max)) {
+      throw new Error('Respuesta meteorológica incompleta');
+    }
+    const days = d.daily.time.map(t => new Date(t+'T12:00').toLocaleDateString('es-PE',{weekday:'short',day:'numeric'}));
+    const probs = d.daily.precipitation_probability_max, sums = d.daily.precipitation_sum;
+    const maxProb = Math.max(...probs), maxSum = Math.max(...sums);
+    const tMin = Math.round(Math.min(...d.daily.temperature_2m_min)), tMax = Math.round(Math.max(...d.daily.temperature_2m_max));
+
+    let lvl, cls, advice;
+    if (maxProb >= 70 && maxSum >= 15) { lvl='🔴 ALERTA ROJA'; cls='lv-red';
+      advice='Lluvias intensas probables: aleja a tu familia de quebradas y laderas, prepara la mochila de emergencia y ten agua potable almacenada YA.'; }
+    else if (maxProb >= 50 && maxSum >= 5) { lvl='🟠 ALERTA MODERADA'; cls='lv-amber';
+      advice='Lluvias significativas posibles: limpia canales y techos, revisa tu reserva de agua potable y sigue el pronóstico diario.'; }
+    else { lvl='🟢 CONDICIONES NORMALES'; cls='lv-green';
+      advice='Sin lluvias relevantes previstas: es el mejor momento para preparar tu mochila de emergencia y almacenar agua tratada.'; }
+
+    row.innerHTML = `
+      <div class="alert-card"><div class="lbl">Indicador orientativo</div><span class="level ${cls}">${lvl}</span><p style="margin-top:10px;color:var(--muted);font-size:.88rem">${c.n}, Perú</p></div>
+      <div class="alert-card"><div class="lbl">Máx. prob. lluvia</div><div class="big" style="color:var(--blue)">${maxProb}%</div><div style="color:var(--muted);font-size:.82rem">en los próximos 7 días</div></div>
+      <div class="alert-card"><div class="lbl">Lluvia máx. acumulada</div><div class="big" style="color:var(--cyan)">${maxSum.toFixed(1)} mm</div><div style="color:var(--muted);font-size:.82rem">en un solo día</div></div>
+      <div class="alert-card"><div class="lbl">Temperatura</div><div class="big" style="color:#fbbf24">${tMin}° / ${tMax}°</div><div style="color:var(--muted);font-size:.82rem">mín / máx semanal</div></div>
+      <div class="advice" style="flex-basis:100%;margin-top:0">💡 <b>Recomendación:</b> ${advice}</div>`;
+
+    document.getElementById('srcNote').textContent = `Fuente: Open-Meteo · consulta realizada ${new Date().toLocaleString('es-PE')} · hora de Perú. La hora de consulta no indica cuándo se actualizó el modelo.`;
+    if (chart) chart.destroy();
+    if (typeof Chart === 'undefined') throw new Error('No se pudo cargar la biblioteca del gráfico');
+    chart = new Chart(document.getElementById('rainChart'), {
+      data: { labels: days, datasets: [
+        { type:'bar', label:'Lluvia acumulada (mm)', data:sums, backgroundColor:'rgba(56,189,248,.55)', borderColor:'#38bdf8', borderWidth:1, borderRadius:8, yAxisID:'y' },
+        { type:'line', label:'Probabilidad de lluvia (%)', data:probs, borderColor:'#fbbf24', backgroundColor:'#fbbf24', tension:.4, pointRadius:5, yAxisID:'y1' } ] },
+      options: { responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{ labels:{ color:'#c6d4ec', usePointStyle:true } } },
+        scales:{ x:{ ticks:{color:'#93a4c3'}, grid:{display:false} },
+          y:{ title:{display:true,text:'mm',color:'#93a4c3'}, ticks:{color:'#93a4c3'}, grid:{color:'rgba(120,160,255,.08)'} },
+          y1:{ position:'right', min:0, max:100, title:{display:true,text:'%',color:'#93a4c3'}, ticks:{color:'#93a4c3'}, grid:{display:false} } } }
+    });
+  } catch(e) {
+    row.innerHTML = '<div class="loading">⚠️ No se pudo cargar el pronóstico. Comprueba tu conexión e inténtalo de nuevo. Consulta también los avisos oficiales.</div>';
+  }
+}
+loadCity(CITIES[0]);
+
+/* ============ MAPA LEAFLET + CAPA DE PRECIPITACIÓN ============ */
+const map = L.map('mapid').setView([-10.5, -75.5], 5);
+const baseMap = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+const ZONAS = [
+  ['Piura — Costa norte, alto riesgo histórico de lluvias extremas', -5.1945, -80.6328, '#f87171'],
+  ['Chiclayo — Riesgo de inundaciones por ríos La Leche y Zaña', -6.7714, -79.8388, '#fbbf24'],
+  ['Trujillo — Riesgo de huaicos en quebradas y costa', -8.1116, -79.0287, '#fbbf24'],
+  ['Lima — Huaicos en laderas andinas cercanas, neblina costera', -12.0464, -77.0428, '#38bdf8'],
+  ['Iquitos — Río Amazonas, crecidas y lluvias amazónicas', -3.7437, -73.2516, '#34d399'],
+  ['Cusco — Lluvias andinas intensas en temporada', -13.5320, -71.9675, '#38bdf8'],
+  ['Puno — Lago Titicaca, variación de niveles', -15.8402, -70.0219, '#38bdf8'],
+  ['Tacna — Costa sur, lluvias escasas pero episódicas', -18.0056, -70.2253, '#34d399'],
+];
+ZONAS.forEach(([txt, lat, lon, col]) => {
+  L.circleMarker([lat, lon], { radius:10, color:col, weight:2, fillColor:col, fillOpacity:.35 })
+    .addTo(map).bindPopup(`<b>${txt.split('—')[0]}</b><br>${txt.split('—')[1]}`);
+});
+</script>
+
+<footer class="site-footer" aria-label="Créditos y contacto">
+  <div class="footer-inner">
+    <p class="footer-credit">Diseñado por <strong>Diego Castillo</strong></p>
+    <p class="footer-contact">Contacto y portafolio: <a href="https://diegocavi84.github.io/portfolio-diego/" target="_blank" rel="noopener noreferrer">diegocavi84.github.io/portfolio-diego</a></p>
+    <p class="footer-small">NiñoSeguro Perú · Información de prevención y orientación</p>
+  </div>
+</footer>
+<style>
+  .site-footer { margin-top: 2.5rem; padding: 1.8rem 1rem; background: #0f172a; color: #e2e8f0; text-align: center; border-top: 3px solid #38bdf8; }
+  .footer-inner { max-width: 1100px; margin: 0 auto; }
+  .site-footer p { margin: .45rem 0; }
+  .footer-credit { font-size: 1.05rem; }
+  .footer-contact a { color: #7dd3fc; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+  .footer-contact a:hover, .footer-contact a:focus-visible { color: #fff; }
+  .footer-small { color: #94a3b8; font-size: .88rem; }
+</style>
+
+</body>
+</html>
